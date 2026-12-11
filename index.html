@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>CaseShelf</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
+<style>
+:root{--bg:#0e1417;--ink:#e9e4d8;--dim:#8d9aa0;--amber:#f2b134;--line:#26343a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 Bahnschrift,Ubuntu,"Segoe UI",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+header{position:fixed;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:14px 20px;z-index:2;flex-wrap:wrap}
+input,button{font:inherit;color:inherit}
+#q{background:#151e22;border:1px solid var(--line);border-radius:6px;padding:7px 12px;width:210px}
+#q:focus,button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+button{background:#151e22;border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--dim)}
+.chip[aria-pressed=true]{background:var(--amber);color:#1a1405;border-color:var(--amber);font-weight:700}
+.sp{flex:1}
+body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:210px;background:linear-gradient(transparent,#000c);pointer-events:none;z-index:1}
+#info{text-shadow:0 2px 14px #000;position:fixed;left:0;right:0;bottom:30px;text-align:center;z-index:2;pointer-events:none;padding:0 24px}
+#title{font-size:34px;font-weight:700;letter-spacing:.2px}
+#sub{color:var(--dim);margin-top:2px}
+#hint{color:#9aa7ad;margin-top:10px;font-size:13px}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--amber);color:#1a1405;padding:7px 16px;border-radius:6px;font-weight:700;z-index:3;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+img.mark{width:30px;height:30px;border-radius:8px;display:block}
+select{background:#151e22;border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--ink);font:inherit;max-width:230px}
+select:focus{outline:2px solid var(--amber);outline-offset:1px}
+.gap{width:12px}
+dialog{max-height:92vh;overflow:auto;background:#151e22;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:22px;width:420px}
+dialog::backdrop{background:#0009}
+dialog label{display:block;margin-top:12px;color:var(--dim);font-size:13px}
+dialog input{width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+dialog h4{margin:20px 0 0;font-size:14px;color:var(--ink);font-weight:600}
+dialog small{display:block;margin-top:3px;color:#6f7f86;font-size:12px}
+dialog small.ok{color:#7fbf8a}
+dialog .pick{display:flex;gap:6px;align-items:center}
+dialog .pick button{margin-top:4px;padding:6px 10px;white-space:nowrap}
+dialog label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}
+dialog label.chk input{width:auto;margin:0}
+dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.bp #q,.bp .tools,.bp #genre,.bp #sort{display:none}
+.bp .chip{padding:10px 18px;font-size:19px}
+.bp #title{font-size:58px}.bp #sub{font-size:22px}.bp #hint{font-size:17px}
+.bp.idle{cursor:none}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<header>
+  <img class="mark" src="assets/icon.svg" alt="CaseShelf" width="30" height="30">
+  <input id="q" placeholder="Search games  ( / )" autocomplete="off">
+  <span id="chips" style="display:contents"></span>
+  <span class="gap"></span>
+  <span id="schips" style="display:contents"></span>
+  <select id="genre" aria-label="Genre"></select>
+  <select id="sort" aria-label="Sort order"><option value="az">A to Z</option><option value="recent">Recently played</option><option value="played">Most played</option><option value="favs">Favorites first</option></select>
+  <span class="sp"></span>
+  <span class="tools" style="display:contents">
+    <button id="surprise" title="Pick a random game ( X )">Surprise me</button>
+    <button id="sound" title="Ambient sound ( M )">Sound: Off</button>
+    <button id="rescan" title="Rescan libraries ( R )">Rescan</button>
+    <button id="place">Place: Bedroom</button>
+    <button id="theme">Time: Auto</button>
+    <button id="zout" title="Zoom out ( - )" aria-label="Zoom out">-</button><button id="zin" title="Zoom in ( + )" aria-label="Zoom in">+</button>
+    <button id="set">Settings</button>
+  </span>
+  <button id="bpbtn">Big Picture</button>
+</header>
+<div id="info"><div id="title"></div><div id="sub"></div><div id="hint"></div></div>
+<div id="toast"></div>
+<dialog id="dlg"><h3 style="margin:0 0 4px">Settings</h3>
+  <label>SteamGridDB API key (art for non-Steam games)<input id="k1"></label>
+  <label>Steam Web API key (lists your whole Steam library)<input id="k2"></label>
+  <label>SteamID64<input id="k3"></label>
+  <h4>Emulators (optional). Everything runs in RetroArch</h4>
+  <label>RetroArch program. Leave blank to find it automatically<div class="pick"><input id="k9"><button type="button" data-pick="k9" data-kind="file">Browse</button></div><small id="s-retro"></small></label>
+  <label>PS2 games folder(s). Separate several with ;<div class="pick"><input id="k4"><button type="button" data-pick="k4" data-kind="dir">Browse</button></div><small id="s-ps2"></small></label>
+  <label>GameCube games folder(s). Separate several with ;<div class="pick"><input id="k6"><button type="button" data-pick="k6" data-kind="dir">Browse</button></div><small id="s-gc"></small></label>
+  <label>Retro ROM folder(s), besides your RetroArch playlists. Separate several with ;<div class="pick"><input id="k10"><button type="button" data-pick="k10" data-kind="dir">Browse</button></div></label>
+  <label>Core choices (optional), like snes=bsnes, gba=vba_next<input id="k11" placeholder="snes=bsnes, gba=vba_next"></label>
+  <label class="chk" style="margin-top:14px"><input type="checkbox" id="k8"> Start emulators in fullscreen</label>
+  <div class="row"><button id="cancel">Cancel</button><button id="save" class="chip" aria-pressed="true">Save and rescan</button></div>
+</dialog>
+<script type="module" src="renderer.js"></script>
+</body></html>
