@@ -2,11 +2,13 @@
   "name": "caseshelf",
   "version": "0.1.0",
   "description": "3D game-case launcher for Steam, Epic, GOG, Amazon Games and RetroArch (Windows)",
-  "author": "You <you@example.com>",
+  "author": "Agent7077",
+  "license": "MIT",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis",
+    "dist:portable": "electron-builder --win portable"
   },
   "dependencies": {
     "three": "0.160.0",
@@ -31,11 +33,16 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.ico"
     },
-    "artifactName": "CaseShelf-Setup-${version}.${ext}",
     "nsis": {
       "oneClick": false,
       "perMachine": false,
@@ -45,7 +52,11 @@
       "shortcutName": "CaseShelf",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "artifactName": "CaseShelf-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "CaseShelf-Portable-${version}.${ext}"
     }
   }
 }

@@ -6,6 +6,24 @@ const genres = require('./lib/genres');
 const emu = require('./lib/emulators');
 const retro = require('./lib/retroarch');
 
+// Portable mode: the single-file portable .exe (or a folder with a portable.txt next to CaseShelf.exe) keeps its settings,
+// favorites and downloaded covers in a CaseShelf-Data folder beside it, so the whole thing can live on a USB stick.
+{
+  const exeDir = process.env.PORTABLE_EXECUTABLE_DIR || (fs.existsSync(path.join(path.dirname(process.execPath), 'portable.txt')) ? path.dirname(process.execPath) : '');
+  if (exeDir) { try { const d = path.join(exeDir, 'CaseShelf-Data'); fs.mkdirSync(d, { recursive: true }); app.setPath('userData', d); } catch {} }
+}
+
+// Anything that goes wrong at startup is written to caseshelf.log (in %APPDATA%\caseshelf) and shown in a message box,
+// so a build that "won't launch" says why instead of closing silently.
+const logFile = () => path.join(app.getPath('userData'), 'caseshelf.log');
+const log = m => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.appendFileSync(logFile(), new Date().toISOString() + '  ' + m + '\n'); } catch {} };
+const fail = (what, e) => { const msg = what + ': ' + (e && e.stack || e); log(msg); try { dialog.showErrorBox('CaseShelf hit a problem', msg.slice(0, 1500) + '\n\nThis was saved to ' + logFile()); } catch {} };
+process.on('uncaughtException', e => fail('Unexpected error', e));
+process.on('unhandledRejection', e => log('Unhandled rejection: ' + (e && e.stack || e)));
+// only one CaseShelf at a time; a second launch brings the first one to the front
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
@@ -26,10 +44,14 @@ function create() {
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, autoplayPolicy: 'no-user-gesture-required' }
   });
+  win.webContents.on('did-fail-load', (e, code, desc, url) => fail('The window could not load ' + url, desc + ' (' + code + ')'));
+  win.webContents.on('render-process-gone', (e, d) => fail('The window crashed', d.reason));
+  win.webContents.on('console-message', (e, level, msg, line, src) => { if (level >= 3) log('Page error: ' + msg + ' (' + src + ':' + line + ')'); });
   win.loadURL('app://caseshelf/index.html');
 }
 
 app.whenReady().then(() => {
+  log('Starting CaseShelf ' + app.getVersion() + ' on ' + process.platform + ' ' + process.arch);
   protocol.handle('app', req => {
     const p = path.join(__dirname, decodeURIComponent(new URL(req.url).pathname));
     if (!p.startsWith(__dirname) || !fs.existsSync(p)) return new Response('Not found', { status: 404 });
